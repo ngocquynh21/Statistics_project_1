@@ -1,0 +1,325 @@
+---
+title: "MA321 Individual Task"
+author: "Quinn Pham-2501168"
+output:
+  html_document:
+    df_print: paged
+  word_document: default
+  pdf_document: default
+always_allow_html: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+I.Employ Principal Components Analysis (PCA)
+
+```{r}
+# import library corrplot
+library(corrplot)
+```
+
+1. Read data and initial checking
+```{r}
+# Read data (make sure the csv file is in the correct working directory)
+df <- read.csv("house_data.csv", header=TRUE)
+head(df, 3)
+options(width = 200)
+```
+Initial Data Observations
+
+* Variable Classification: The dataset consists of 10 quantitative variables (a mix of continuous area measurements and discrete counts) and 1 categorical variable (OverallCond), which likely serves as a grouping factor.
+
+* Scope of PCA: The PCA will be performed exclusively on the 10 numerical variables to reduce dimensionality and address multicollinearity. The OverallCond variable will be excluded from the PCA process and retained as a grouping factor for subsequent analysis.
+
+2. Quantitative Data Extraction and Correlation Check
+```{r}
+# Remove the 11th column to create a new dataset (containing only 10 variables)
+df_new <- df[, -11]
+head(df_new,3)
+# View general statistics (Min, Max, Median, Quatiles)
+summary(df_new)
+round(apply(df_new , 2, var))
+M <- cor(df_new)
+# Draw a simple correlation chart
+corrplot(M, method = "circle", type = "upper", tl.col = "black", tl.srt = 45)
+```
+* Refined Dataset Composition: The dataset has been successfully filtered to include only 10 numerical variables, excluding the categorical grouping factor. This subset provides a focused framework for multivariate analysis, encompassing both continuous area measurements and discrete count-based features.
+
+* Descriptive Statistics Analysis:
+
+- Scale and Variance Disparity: The summary() output confirms a significant disparity in magnitudes. For instance, SalePrice has a mean of 172,312 and a variance exceeding 684 million, whereas count-based metrics like BedNos have a mean of 2.931 and a variance of approximately 1.
+
+- Data Integrity: All variables now fall within realistic physical ranges, with no remaining anomalies (such as the previously noted negative values), providing a clean foundation for analysis.
+
+* Correlation Analysis (Multicollinearity): The corrplot visualization provides strong empirical evidence of high multicollinearity across the feature space:
+
+- Visual Interpretation: The size and intensity of the circles represent the strength of the relationship. Large, dark blue circles indicate a very strong positive correlation (r approaching 1).
+
+- Evidence of Multicollinearity: The corrplot highlights strong positive correlations between financial outcomes (SalePrice) and physical dimensions (LivArea, X1stFlrSQFT, X2ndFlrSQFT, GarageArea), alongside structural relationships between room counts (TotRooms, BedNos) and total area. These large blue indicators signify substantial information redundancy, where multiple variables provide overlapping insights into the property's scale and market value, confirming that the dataset is an ideal candidate for dimensionality reduction via PCA.
+
+* Analytical Implications and PCA Suitability:
+
+- Standardization Requirement: Because PCA is a variance-maximization technique, it is highly sensitive to input scales.
+
+- Dimensionality Reduction Potential: The prevalence of dark blue circles in the corrplot confirms that the 10 original features share substantial common variance. This makes the dataset an ideal candidate for PCA, as it allows for effective data compression into a few uncorrelated components while retaining the majority of the dataset's explanatory power.
+
+3. PCA Implementation and Component Importance
+```{r}
+# 1. Perform PCA (must use scale. = TRUE)
+pca_res <- prcomp(df_new, scale. = TRUE)
+
+# 2. View summary of results (Percentage of explained variance)
+summary(pca_res)
+#print(pca_res$rotation[, 1:3])
+```
+4. Evaluating Principal Components via Variance Analysis
+```{r}
+# Calculate the variance of each component (Eigenvalues)
+per.var <- pca_res$sdev^2
+
+# Calculate the proportion of variance explained (PVE)
+prop.var.expl <- per.var/sum(per.var)
+print(prop.var.expl) 
+
+# Calculate the cumulative ratio
+cum_pve <- cumsum(prop.var.expl)
+print(cum_pve)
+
+# Set up a frame of 1 row and 3 columns
+par(mfrow = c(1, 3))
+
+# Eigenvalues Chart (Scree Plot - per.var)
+plot(per.var, xlab = "Principal Components", ylab = "Eigenvalues (Variance)",
+     main = "Scree Plot", type = 'b', col = "darkblue", pch = 19)
+abline(h = 1, col = "red", lty = 2) # Kaiser line (Eigenvalue = 1)
+
+# Proportion of Variance Explained Chart (prop.var.expl)
+plot(prop.var.expl, xlab = "Principal Components", 
+     ylab = "Proportion of Variance Explained",
+     main = "PVE", ylim = c(0, 1), type = 'b', col = "blue", pch = 19)
+
+# Cumulative Proportion (cumsum) chart
+plot(cumsum(prop.var.expl), xlab = "Principal Component",
+     ylab = "Cumulative Proportion of Variance",
+     main = "Cumulative PVE", ylim = c(0, 1), type = 'b', col = "red", pch = 19)
+abline(h = 0.8679, col = "darkgreen", lty = 2) # The line marks the 86.79% level
+```
+Detailed Interpretation of PCA Results
+
+* Scree Plot Analysis (Eigenvalues)
+
+- Observation of Components 1, 2, and 3: In the Scree Plot, the first three data points are positioned significantly above the horizontal red dashed line, which represents Kaiser’s Criterion (Eigenvalue = 1).
+
+- Numerical Eigenvalues: The first Principal Component (PC1) exhibits an exceptionally high Eigenvalue (2.3569^2~5.55), followed by PC2 (1.2711^2~1.62) and PC3 (1.2283^2~1.51). This demonstrates that each of these three components captures more information than any single original variable.
+
+- The PC4 Drop: Starting from PC4, the Eigenvalue falls below the threshold of 1 (0.8131), indicating that subsequent components no longer provide efficient data compression.
+
+* Variance Explained Analysis (PVE & Cumulative PVE)
+
+- Dominance of PC1: The Proportion of Variance Explained (PVE) plot shows that PC1 alone accounts for 55.55% of the total variance. This component serves as the "backbone" of the dataset, consolidating the strongest patterns among the variables.
+
+- Cumulative Information at PC3: The Cumulative PVE curve rises steeply from PC1 to PC3, reaching a substantial 86.79% at the green dashed marker.
+
+- Justification for Excluding PC4 to PC6: Although the cumulative variance only reaches nearly 100% at PC6, including three additional components (PC4 to PC6) to gain a marginal 13.2% of information is statistically inefficient. Retaining these later components would double the model's complexity while primarily introducing statistical noise rather than meaningful patterns.
+
+* Strategic Conclusion
+Although the Scree Plot reaches a near-zero floor at PC6, I have decided to retain only the first 3 Principal Components. This selection is primarily guided by Kaiser’s Criterion, as only the first three components exhibit Eigenvalues greater than 1 (lambda_PC3 ~ 1.51, while lambda_PC4 ~ 0.81). Furthermore, retaining 3 PCs achieves an optimal balance between simplicity and information retention, capturing 86.79% of the total variance. This approach effectively filters out statistical noise and provides a more interpretable and robust foundation for the subsequent Multivariate Analysis of Variance (MANOVA).
+
+5. 3D Biplot Visualization: Scores and Loadings Analysis
+```{r}
+# Reverse the sign 
+pca_res$rotation <- -pca_res$rotation
+pca_res$x <- -pca_res$x
+
+round(pca_res$rotation[, 1:3], 4)
+
+# Prepare Scores data (Colored dots)
+df_3d <- as.data.frame(pca_res$x)
+df_3d$Condition <- as.factor(df$OverallCond)
+
+# Prepare Loadings data (Arrows)
+scaling_factor <- 5
+loadings <- as.data.frame(pca_res$rotation)
+loadings$var_names <- rownames(loadings)
+
+# Draw 3D diagrams
+library(plotly)
+
+plot_3d <- plot_ly() %>%
+  
+  add_trace(data = df_3d, x = ~PC1, y = ~PC2, z = ~PC3,
+            color = ~Condition, colors = c('#F8766D', '#00BA38', '#619CFF'),
+            type = 'scatter3d', mode = 'markers', marker = list(size = 3, opacity = 0.7),
+            name = ~paste("Group", Condition))
+
+# Use a loop to draw each arrow for the 10 variables
+for (i in 1:nrow(loadings)) {
+  plot_3d <- plot_3d %>%
+    add_trace(x = c(0, loadings$PC1[i] * scaling_factor),
+              y = c(0, loadings$PC2[i] * scaling_factor),
+              z = c(0, loadings$PC3[i] * scaling_factor),
+              type = 'scatter3d', mode = 'lines+text',
+              line = list(color = 'black', width = 4),
+              text = c("", loadings$var_names[i]),
+              textposition = "top center",
+              showlegend = FALSE)
+}
+plot_3d <- plot_3d %>% layout(scene = list(
+    xaxis = list(title = 'PC1 (55.5%)'),
+    yaxis = list(title = 'PC2 (16.2%)'),
+    zaxis = list(title = 'PC3 (15.1%)')))
+plot_3d
+```
+
+* Deciphering Principal Components through Loading Vectors
+The extraction of three Principal Components (PCs) facilitates the reduction of the original 10-dimensional space into a streamlined coordinate system while preserving 86.79% of the total variance in the study. The interpretation of these axes is determined by the direction and magnitude of the loading vectors:
+
+- PC1 (55.55%):
+Strength: Serving as the "backbone" of the model, PC1 explains more than half (55.55%) of the total variance.
+
+Geometric Characteristics: This axis is defined by a dense "cluster" of long vectors, including: SalePrice, LotArea, X1stFlrSQFT, X2ndFlrSQFT, LivArea, and GarageArea.
+
+Interpretation: PC1 acts as a comprehensive measure of "Economic Strength and Overall Scale". Since vectors representing price and area converge here, observations aligning with this cluster possess absolute superiority in terms of physical scale and market transaction value.
+
+- PC2 (16.16%): Infrastructure & Ground Footprint
+Strength: Explains an additional 16.16% of the variance, focusing on characteristics not captured by PC1.
+
+Geometric Characteristics: This axis is distinctly shaped by vectors pointing along the vertical axis, most notably BsmtSQFT (Basement area) with a significantly high loading of 0.7586, supported by LotArea and X1stFlrSQFT.
+
+Interpretation: PC2 represents "Sub-surface Infrastructure and Ground Footprint". This axis allows for the differentiation of properties based on underground space and ground-level land use, creating a spatial dimension independent of mere commercial value.
+
+- PC3 (15.09%): Internal Capacity & Amenities
+Strength: Contributes 15.09% to the total variance, adding depth to the multivariate classification model.
+
+Geometric Characteristics: Defined by vectors extending into the depth of the 3D space, encompassing functional variables: BathNos, BedNos, and TotRooms.
+
+Interpretation: PC3 represents "Internal Comfort and Residential Capacity". This axis reflects the ability to meet living needs through the count of bedrooms and bathrooms, providing a measure of the property's internal functional efficiency.
+
+* Clustering Analysis
+The formation of the three house quality groups (Condition 1, 2, 3) into three distinct clusters in the PCA space is empirical evidence of the inherent structural differentiation within the real estate market.
+
+- Non-overlapping Separation
+The PCA algorithm performs transformations based entirely on the original quantitative variables without receiving information from the categorical variable OverallCond during calculation. The fact that observations automatically converge into three distinct "clouds" of color with zero overlap proves that houses within the same quality level possess highly homogeneous physical and economic characteristics, with clear boundaries separating them from other segments.
+
+- Detailed Cluster Characteristics
+    Blue Cluster (Condition 3) – Premium Segment:
+
+Converges directly toward the destination of the most influential loading vectors (SalePrice, LivArea, GarageArea, etc.).
+
+This positioning confirms that Condition 3 properties possess the most superior parameters, representing assets with high market value and the most massive construction scales in the research sample.
+
+    Green Cluster (Condition 2) – Entry-level Segment:
+
+Positioned at the complete opposite (180-degree inverse) direction from the major vectors for price, area, and basement infrastructure.
+
+This "opposition" confirms that Condition 2 represents the baseline of the data, characterized by minimalist structures and the lowest transaction values.
+
+    Red Cluster (Condition 1) – Mid-range Segment:
+
+Located in the central focal region, serving as a mid-point between the scale vectors and the inverse direction.
+
+This group acts as a "buffer zone," possessing physical and economic characteristics at an equilibrium level, creating a logical hierarchy of quality increasing from Green to Blue.
+
+* General Conclusion
+The results of the visual analysis provide critical empirical evidence for the research:
+
+- Structural Consistency: The OverallCond classification system shows absolute consistency with the structural variance of the 10 original physical and economic parameters.
+
+- Visual Empirical Evidence: The distinct separation in 3D space confirms that each quality group possesses a stable and unique "characteristic profile" without intermingling.
+
+- Reliability for Subsequent Testing: These results establish OverallCond as an objective and effective classification criterion, setting a robust data foundation for MANOVA to officially confirm that these multivariate differences are statistically significant.
+
+II. Employ Multivariate Analysis of Variance (MANOVA)
+
+```{r}
+library(mvnormtest)
+library(biotools)
+library(car)
+```
+
+1. Defining Multivariate Response and Grouping Factor
+```{r}
+# Make sure the independent variable is Factor
+df$OverallCond <- as.factor(df$OverallCond)
+dependent_vars <- pca_res$x[, 1:3]
+```
+
+2.Checking MANOVA assumptions
+
+2.1. Checking for collinearity
+```{r}
+cor_matrix <- cor(dependent_vars)
+print("Correlation Matrix for Principal Components:")
+print(round(cor_matrix, 4))
+```
+A critical assumption for conducting MANOVA is the absence of multicollinearity among the dependent variables. In this study, the correlation matrix for the first three Principal Components (PC1, PC2, PC3) shows that all pairwise correlations are zero. This result is expected as Principal Components are, by mathematical construction, orthogonal (completely uncorrelated). By utilizing these PCs instead of the original raw variables, we have effectively eliminated any risk of multicollinearity, ensuring the mathematical stability and reliability of the subsequent MANOVA model.
+
+2.2. Checking for multivariate outliers
+```{r}
+dist <- mahalanobis(dependent_vars, center = colMeans(dependent_vars), cov = cov(dependent_vars))
+cutoff <- qchisq(0.99, df = 3) # df=3 because there are 3 dependent variables (PC1, PC2, PC3)
+outliers_count <- sum(dist > cutoff)
+print(paste("Number of Multivariate Outliers detected:", outliers_count))
+```
+The data was screened for multivariate outliers using Mahalanobis Distance with a critical threshold of Chi-Square (0.99, 3) = 11.34. The result identified zero multivariate outliers, indicating a cohesive data structure where no individual observation unduly influences the group centroids. This ensures the robust estimation of mean vectors for the subsequent MANOVA.
+
+2.3. Checking for multivariate normality
+```{r}
+print("Multivariate Normality Test (Condition 1):")
+mshapiro.test(t(dependent_vars[df$OverallCond == 1, ]))
+
+print("Multivariate Normality Test (Condition 2):")
+mshapiro.test(t(dependent_vars[df$OverallCond == 2, ]))
+
+print("Multivariate Normality Test (Condition 3):")
+mshapiro.test(t(dependent_vars[df$OverallCond == 3, ]))
+```
+The Multivariate Shapiro-Wilk test was conducted for each group. While Condition 1 (p = 0.084) and Condition 3 (p = 0.848) strictly adhere to the normality assumption, Condition 2 showed a slight deviation (p = 0.025). However, with a high W-statistic of 0.984 and a substantial sample size (N=475), this is considered a minor and non-fatal violation. MANOVA is statistically robust to such departures from normality in large samples, ensuring the integrity and validity of the subsequent test results.
+
+2.4. Checking for homogeneity covariance (Box's M)
+```{r}
+boxM(dependent_vars, df$OverallCond)
+```
+Homogeneity of Covariance Matrices:
+The assumption of homogeneity of covariance matrices was evaluated using Box’s M-test. The test yielded a non-significant result (chi^2 = 15.242, df = 12, p = 0.2285), which is well above the threshold of 0.05. This confirms that the variance-covariance matrices are equal across the three house condition groups (Condition 1, 2, 3). Successfully meeting this stringent assumption ensures the validity of the subsequent MANOVA and minimizes the risk of Type I errors.
+
+Assumptions Summary
+No Multicollinearity: Pairwise correlations are exactly zero, as Principal Components are orthogonal by design.
+Multivariate Outliers: No outliers detected using Mahalanobis Distance at a 99\% confidence level.
+Multivariate Normality: Mostly satisfied; the minor deviation in Condition 2 is negligible given the large sample size (N=475) and the robustness of MANOVA.
+Homogeneity of Covariance: Successfully met via Box’s M-test (p = 0.2285 > 0.05), ensuring stable variance structures across all groups.
+
+3. CONDUCTING MANOVA (WILKS' LAMBDA)
+```{r}
+manova_fit <- manova(dependent_vars ~ df$OverallCond)
+summary(manova_fit, test = "Wilks")
+
+# UNIVARIATE ANOVAs (POST-HOC)
+summary.aov(manova_fit)
+# HE matrix
+library(heplots)
+par(oma = c(0, 0, 3, 0)) 
+pairs(manova_fit, variables = 1:3, fill = TRUE, fill.alpha = 0.1, 
+      col = c("red", "blue"), cex = 1.2, main = NULL)
+mtext("HE Plot Matrix: Differentiation Drivers across PC1-PC3", 
+      side = 3, line = 1, outer = TRUE, cex = 1.2, font = 2)
+```
+* Summary of Statistical Findings
+The MANOVA results using Wilks’ Lambda were extremely significant (F(6, 940) = 51990, p < 2.2 x 10^{-16}), leading to the rejection of the null hypothesis. This confirms that the three house condition categories are not merely arbitrary labels but represent statistically distinct populations with unique multivariate profiles.
+
+* Drivers of Differentiation: Statistical & Visual Evidence:
+- PC1: The Primary Differentiator (Price, Size)
+      Finding: Showed the most dominant difference (F = 28666, p < 2.2 x 10^{-16}). 
+      Visual Evidence: In the HE Plot Matrix, the centroids (1, 2, 3) are most widely separated along the PC1 axis, and the blue hypothesis ellipses are largest in all panels involving PC1.
+      Conclusion: This confirms that market price and total living area are the fundamental factors defining house quality.
+- PC2: (Basement)
+      Finding: Also highly significant (F = 16711, p < 2.2 x10^{-16}). 
+      Visual Evidence: The group centroids remain distinctly separated along the PC2 axis, proving that structural features vary significantly with condition.
+      Conclusion: This indicates that structural features like basement area vary distinctly across conditions.
+- PC3: (Number of rooms)
+      Finding: Statistically significant but with a much smaller effect size (F = 3.558, p = 0.029). 
+      Visual Evidence: The HE Plot reveals substantial overlap between the ellipses and centroids for groups 1, 2, and 3 along the PC3 axis.
+      Conclusion: This suggests that while internal capacity (bedrooms/bathrooms) does vary by condition, it is a less critical differentiator compared to saleprice, and area.
+
